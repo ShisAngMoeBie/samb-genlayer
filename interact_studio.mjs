@@ -1,0 +1,15 @@
+import { readFileSync } from "fs";
+import { createClient, createAccount } from "genlayer-js";
+import { studionet } from "genlayer-js/chains";
+const wallet = JSON.parse(readFileSync(process.env.GENLAYER_WALLET_FILE || (process.env.HOME + "/.genlayer-wallet.json"),"utf8"));
+const account = createAccount(wallet.private_key.startsWith("0x") ? wallet.private_key : "0x"+wallet.private_key);
+const client = createClient({ chain: studionet, account });
+const address = "0x991a06dDB33f8e04857481b98147991a644A8C58";
+console.log("count_before", await client.readContract({address, functionName:"get_claim_count", args:[]}));
+const fees = await client.estimateTransactionFeesForWrite({address, functionName:"register_launch", args:["Samb","SAMB","GIWA Sepolia","0x2b6AD79Ee4B2c6158Eed275E0B7eb4FfD3884aF7","https://shisangmoebie.github.io/SMUSE/","@ShisAngMoeBie","@aicryptoagents"]}).catch(async()=>await client.estimateTransactionFees());
+const hash = await client.writeContract({address, functionName:"register_launch", args:["Samb","SAMB","GIWA Sepolia","0x2b6AD79Ee4B2c6158Eed275E0B7eb4FfD3884aF7","https://shisangmoebie.github.io/SMUSE/","@ShisAngMoeBie","@aicryptoagents"], fees:{distribution:fees.distribution, feeValue:fees.feeValue}});
+console.log("register_tx", hash);
+const receipt = await client.waitForTransactionReceipt({hash, waitUntil:"decided", retries:200, interval:3000});
+console.log("status", receipt.status, receipt.statusName);
+console.log("count_after", await client.readContract({address, functionName:"get_claim_count", args:[]}));
+console.log("claim", JSON.stringify(await client.readContract({address, functionName:"get_claim", args:["samb-0x2b6ad79ee4b2c6158eed275e0b7eb4ffd3884af7"]}), (k,v)=>typeof v==="bigint"?v.toString():v));

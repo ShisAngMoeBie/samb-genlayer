@@ -1,0 +1,16 @@
+import { readFileSync } from "fs";
+import { createClient, createAccount } from "genlayer-js";
+import { studionet } from "genlayer-js/chains";
+const wallet = JSON.parse(readFileSync(process.env.GENLAYER_WALLET_FILE,"utf8"));
+const account = createAccount(wallet.private_key.startsWith("0x")?wallet.private_key:"0x"+wallet.private_key);
+const client = createClient({chain:studionet, account});
+const address="0x991a06dDB33f8e04857481b98147991a644A8C58";
+const claimId="samb-0x2b6ad79ee4b2c6158eed275e0b7eb4ffd3884af7";
+console.log("before", JSON.stringify(await client.readContract({address,functionName:"get_claim",args:[claimId]}),(k,v)=>typeof v==="bigint"?v.toString():v));
+const fees=await client.estimateTransactionFeesForWrite({address,functionName:"verify_launch",args:[claimId]}).catch(async()=>await client.estimateTransactionFees());
+const hash=await client.writeContract({address,functionName:"verify_launch",args:[claimId],fees:{distribution:fees.distribution,feeValue:fees.feeValue}});
+console.log("verify_tx",hash);
+const receipt=await client.waitForTransactionReceipt({hash,waitUntil:"decided",retries:200,interval:3000});
+console.log("receipt",receipt.status,receipt.statusName,receipt.resultName||"");
+console.log("after", JSON.stringify(await client.readContract({address,functionName:"get_claim",args:[claimId]}),(k,v)=>typeof v==="bigint"?v.toString():v));
+console.log("is_verified", await client.readContract({address,functionName:"is_verified",args:[claimId]}));
